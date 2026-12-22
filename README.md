@@ -14,4 +14,8 @@ The extension sends only standalone Dubias numeric challenges to the probe sessi
 
 Run `bun install`, `bun run build`, and `bun run check`. The built JavaScript is committed because the OpenChamber installer does not build extensions.
 
-The extension is licensed under LGPL-3.0-only; see `COPYING.LESSER` and `COPYING`. Bundled dependencies keep their original licenses in `THIRD-PARTY-NOTICES`.
+## License
+
+Copyright (C) 2026 Daltro Augusto.
+
+The extension is licensed under LGPL-3.0-only; see [COPYING.LESSER](COPYING.LESSER) and [COPYING](COPYING). Bundled dependencies keep their original licenses in [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
