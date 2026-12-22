@@ -1,4 +1,4 @@
-# Model Identity Estimation for OpenChamber
+# Model Identity Estimation (OpenChamber)
 
 This extension for OpenChamber adds a new section in the sidebar where you can test any given AI model, provided by a specific selected provider, against the Dubias fingerprint test. The test itself is just an estimation, publicized as reference. With this extension, you can more easily execute a full Dubias test by a single click.
 
