@@ -1,4 +1,4 @@
-# Model identity estimation for OpenChamber
+# Model Identity Estimation for OpenChamber
 
 Adds an estimation section to Work Status and a fingerprint icon to the sidebar. It tests a provider/model pair and remembers the most recent successful estimate for each pair.
 
