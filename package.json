@@ -1,9 +1,28 @@
 {
   "name": "openchamber-model-identity-estimation",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha2",
+  "description": "OpenChamber extension that estimates which model a provider/model pair is running with Dubias numeric challenges.",
   "private": true,
-  "type": "module",
+  "author": "Daltro Augusto <daltro.campanher@acad.ufsm.br>",
   "license": "LGPL-3.0-only",
+  "homepage": "https://github.com/dacampsss/openchamber-model-identity-estimation#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dacampsss/openchamber-model-identity-estimation.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dacampsss/openchamber-model-identity-estimation/issues"
+  },
+  "keywords": [
+    "openchamber",
+    "openchamber-extension",
+    "model-identity",
+    "llm",
+    "dubias",
+    "typescript",
+    "bun"
+  ],
+  "type": "module",
   "scripts": {
     "build": "bun node_modules/@openchamber/sdk/scripts/bundle-guest.ts panel/main.ts panel/main.js && bun node_modules/@openchamber/sdk/scripts/bundle-guest.ts --node service/main.ts service/main.js",
     "check": "bun node_modules/@openchamber/sdk/scripts/check-guest.ts"
