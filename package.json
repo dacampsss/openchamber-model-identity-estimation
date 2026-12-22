@@ -5,11 +5,12 @@
   "type": "module",
   "license": "LGPL-3.0-only",
   "scripts": {
-    "build": "bun node_modules/@openchamber/sdk/scripts/bundle-guest.ts panel/main.ts panel/main.js",
+    "build": "bun node_modules/@openchamber/sdk/scripts/bundle-guest.ts panel/main.ts panel/main.js && bun node_modules/@openchamber/sdk/scripts/bundle-guest.ts --node service/main.ts service/main.js",
     "check": "bun node_modules/@openchamber/sdk/scripts/check-guest.ts"
   },
   "dependencies": {
-    "@openchamber/sdk": "2.11.0"
+    "@openchamber/sdk": "2.11.0",
+    "lmfpd-sdk": "0.4.0"
   },
   "openchamber": {
     "apiVersion": 1,
@@ -19,7 +20,19 @@
     "icon": "assets/fingerprint.svg",
     "contributes": {
       "panel": { "entry": "panel/index.html" },
-      "statusSection": { "entry": "panel/index.html", "height": 125 }
+      "statusSection": { "entry": "panel/index.html", "height": 210 },
+      "service": { "entry": "service/main.js", "runtime": "host" },
+      "integration": {
+        "name": "Model identity estimation",
+        "description": "Fill in the provider settings below. The generic Connect button is not used by this extension.",
+        "token": { "apiOrigin": "https://example.invalid" },
+        "settings": [
+          { "id": "provider-id", "label": "OpenCode provider ID (e.g. 9router)" },
+          { "id": "base-url", "label": "Provider API base URL" },
+          { "id": "api-format", "label": "API format (chat_completions, responses, messages or gemini)" },
+          { "id": "api-key", "label": "Provider API key", "secret": true }
+        ]
+      }
     }
   }
 }

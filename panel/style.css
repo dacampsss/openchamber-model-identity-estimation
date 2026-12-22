@@ -28,3 +28,29 @@ p {
 .pair {
   text-align: end;
 }
+
+#pair {
+  white-space: pre-line;
+}
+
+#reference,
+#message {
+  color: var(--oc-muted-foreground);
+}
+
+#message:not(:empty),
+#reference:not([hidden]) {
+  margin-top: 8px;
+}
+
+.buttons {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.buttons button {
+  width: 100%;
+  min-height: 34px;
+  white-space: normal;
+}
