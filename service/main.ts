@@ -67,7 +67,7 @@ async function route(method: string | undefined, url: URL, res: ServerResponse) 
     return send(res, 404, {});
   }
   const pair = url.searchParams.get('pair');
-  if (!pair || pair.length > 512) return send(res, 400, { reason: 'No valid session model was provided.' });
+  if (!pair || pair.length > 512) return send(res, 400, { reason: 'No valid target model was provided.' });
 
   if (method === 'GET') {
     return send(res, 200, {

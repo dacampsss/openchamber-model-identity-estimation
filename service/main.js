@@ -2707,7 +2707,7 @@ async function route(method, url, res) {
   }
   const pair = url.searchParams.get("pair");
   if (!pair || pair.length > 512)
-    return send(res, 400, { reason: "No valid session model was provided." });
+    return send(res, 400, { reason: "No valid target model was provided." });
   if (method === "GET") {
     return send(res, 200, {
       estimate: await loadEstimate(pair),

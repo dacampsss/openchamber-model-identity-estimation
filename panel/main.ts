@@ -14,6 +14,7 @@ type Status = {
 const host = connectHost();
 const result = document.querySelector('#result')!;
 const pair = document.querySelector('#pair')!;
+const choose = document.querySelector<HTMLButtonElement>('#choose')!;
 const last = document.querySelector('#last')!;
 const message = document.querySelector('#message')!;
 const reference = document.querySelector<HTMLElement>('#reference')!;
@@ -52,6 +53,7 @@ const cancel = mountButton(document.querySelector<HTMLElement>('#cancel')!, {
 });
 
 let selected: string | undefined;
+let selectedSession: string | undefined;
 let directory: string | undefined;
 let request = 0;
 let status: Status | undefined;
@@ -69,6 +71,8 @@ function render() {
 
   result.textContent = estimate?.candidate ?? 'Not estimated yet';
   pair.textContent = selected ?? 'Open a session with a model to get started.';
+  choose.hidden = !selected || !host.pickModel;
+  choose.disabled = submitting;
   last.textContent = estimate ? `Last estimation: ${new Date(estimate.finishedAt).toLocaleDateString(locale)} (${mode})` : '';
   reference.hidden = !estimate;
   if (estimate) {
@@ -84,8 +88,8 @@ function render() {
   confirmation.hidden = !pendingMode;
   actionButtons.hidden = !!pendingMode;
   confirmationText.textContent = pendingMode === 'full'
-    ? 'This starts three separate probe sessions on the current model. They may use provider quota or incur charges. Results are relative to the Dubias reference bank and do not confirm identity.'
-    : 'This starts one separate probe session on the current model. It may use provider quota or incur charges. One sample is less reliable and cannot provide Dubias’ calibrated probability. Results do not confirm identity.';
+    ? 'This starts three separate probe sessions on the target model. They may use provider quota or incur charges. Results are relative to the Dubias reference bank and do not confirm identity.'
+    : 'This starts one separate probe session on the target model. It may use provider quota or incur charges. One sample is less reliable and cannot provide Dubias’ calibrated probability. Results do not confirm identity.';
 }
 
 function askToRun(mode: Mode) {
@@ -136,10 +140,9 @@ async function run(mode: Mode) {
   }
 }
 
-function select(pair: string | undefined) {
+function setTarget(pair: string | undefined) {
   if (selected === pair) return;
   selected = pair;
-  directory = undefined;
   request += 1;
   status = undefined;
   submitting = false;
@@ -149,14 +152,36 @@ function select(pair: string | undefined) {
   void refresh();
 }
 
+function select(session: { id?: string; model?: string } | null | undefined) {
+  const key = session ? `${session.id ?? ''}\u0000${session.model ?? ''}` : undefined;
+  if (selectedSession === key) return;
+  selectedSession = key;
+  setTarget(session?.model);
+}
+
+async function chooseModel() {
+  if (!host.pickModel || submitting) return;
+  const slash = selected?.indexOf('/') ?? -1;
+  const current = selected && slash > 0
+    ? { providerID: selected.slice(0, slash), modelID: selected.slice(slash + 1) }
+    : undefined;
+  const model = await host.pickModel(current ? { current } : undefined).catch(() => null);
+  if (!model) return;
+  setTarget(`${model.providerID}/${model.modelID}`);
+}
+
 host.onReady((context) => {
   applyHostReady(context, document.documentElement);
   locale = context.locale || 'en';
   directory = context.directory || undefined;
-  select(context.session?.model);
+  select(context.session);
   render();
 });
-host.onSession((session) => select(session?.model));
+host.onDirectory((value) => {
+  directory = value || undefined;
+});
+host.onSession((session) => select(session));
+choose.addEventListener('click', () => void chooseModel());
 host.onSettings(() => {
   localError = '';
   void refresh();
