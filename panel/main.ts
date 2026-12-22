@@ -61,7 +61,8 @@ let localError = '';
 let locale = 'en';
 
 function render() {
-  const estimate = status?.estimate;
+  const storedEstimate = status?.estimate;
+  const estimate = storedEstimate ?? null;
   const running = status?.running;
   const disabled = !selected || !!running || submitting;
   const mode = estimate?.mode === 'eco' ? 'Dubias ECO' : 'Dubias full';
@@ -138,6 +139,7 @@ async function run(mode: Mode) {
 function select(pair: string | undefined) {
   if (selected === pair) return;
   selected = pair;
+  directory = undefined;
   request += 1;
   status = undefined;
   submitting = false;
