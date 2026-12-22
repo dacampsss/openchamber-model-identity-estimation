@@ -39,7 +39,7 @@
     "icon": "assets/fingerprint.svg",
     "contributes": {
       "panel": { "entry": "panel/index.html" },
-      "statusSection": { "entry": "panel/index.html", "height": 210 },
+      "statusSection": { "entry": "panel/index.html", "title": "Model identity estimation", "height": 210 },
       "service": { "entry": "service/main.js", "runtime": "host" },
       "sessionControl": { "content": true }
     }
