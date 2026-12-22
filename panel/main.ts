@@ -25,7 +25,7 @@ const full = mountButton(document.querySelector<HTMLElement>('#full')!, {
   label: 'Estimate with Dubias (full)',
   variant: 'secondary',
   disabled: true,
-  onClick: () => void run('full'),
+  onClick: () => askToRun('full'),
 });
 const eco = mountButton(document.querySelector<HTMLElement>('#eco')!, {
   label: 'Estimate with Dubias (1 pass ECO)',
@@ -66,7 +66,7 @@ function render() {
   const storedEstimate = status?.estimate;
   const estimate = storedEstimate ?? null;
   const running = status?.running;
-  const disabled = !selected || !!running || submitting;
+  const disabled = !selected || !status || !!status.reason || !!running || submitting;
   const mode = estimate?.mode === 'eco' ? 'Dubias ECO' : 'Dubias full';
 
   result.textContent = estimate?.candidate ?? 'Not estimated yet';
@@ -88,12 +88,12 @@ function render() {
   confirmation.hidden = !pendingMode;
   actionButtons.hidden = !!pendingMode;
   confirmationText.textContent = pendingMode === 'full'
-    ? 'This starts three separate probe sessions on the target model. They may use provider quota or incur charges. Results are relative to the Dubias reference bank and do not confirm identity.'
+    ? 'This starts three separate probe sessions on the target model. They may use provider quota or incur charges. ECO uses one sample and is less reliable. Results are relative to the Dubias reference bank and do not confirm identity.'
     : 'This starts one separate probe session on the target model. It may use provider quota or incur charges. One sample is less reliable and cannot provide Dubias’ calibrated probability. Results do not confirm identity.';
 }
 
 function askToRun(mode: Mode) {
-  if (!selected || status?.running || submitting) return;
+  if (!selected || !status || status.reason || status.running || submitting) return;
   pendingMode = mode;
   render();
 }
@@ -116,7 +116,7 @@ async function refresh() {
 }
 
 async function run(mode: Mode) {
-  if (!selected || !status || status.reason || status.running || submitting) return;
+  if (!selected || !status || status.reason || status.running || submitting || pendingMode) return;
   const pairAtStart = selected;
   submitting = true;
   localError = '';

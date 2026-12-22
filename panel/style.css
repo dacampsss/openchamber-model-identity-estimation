@@ -4,6 +4,10 @@ body {
   font-family: var(--oc-font-sans), system-ui, sans-serif;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 main {
   padding: 8px 14px 12px;
   overflow-wrap: anywhere;
