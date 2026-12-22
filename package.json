@@ -1,6 +1,6 @@
 {
   "name": "openchamber-model-identity-estimation",
-  "version": "0.1.0-alpha2",
+  "version": "0.1.0-rc1",
   "description": "OpenChamber extension that estimates which model a provider/model pair is running with Dubias numeric challenges.",
   "private": true,
   "author": "Daltro Augusto <daltro.campanher@acad.ufsm.br>",
