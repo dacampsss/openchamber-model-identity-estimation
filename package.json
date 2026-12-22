@@ -22,17 +22,7 @@
       "panel": { "entry": "panel/index.html" },
       "statusSection": { "entry": "panel/index.html", "height": 210 },
       "service": { "entry": "service/main.js", "runtime": "host" },
-      "integration": {
-        "name": "Model identity estimation",
-        "description": "Fill in the provider settings below. The generic Connect button is not used by this extension.",
-        "token": { "apiOrigin": "https://example.invalid" },
-        "settings": [
-          { "id": "provider-id", "label": "OpenCode provider ID (e.g. 9router)" },
-          { "id": "base-url", "label": "Provider API base URL" },
-          { "id": "api-format", "label": "API format (chat_completions, responses, messages or gemini)" },
-          { "id": "api-key", "label": "Provider API key", "secret": true }
-        ]
-      }
+      "sessionControl": { "content": true }
     }
   }
 }

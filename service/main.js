@@ -2578,10 +2578,15 @@ class Detector {
 async function loadDetector(options = {}) {
   return createDetector(await loadData(options.source, options.cache, options.ttl));
 }
+function generateChallenges2(count = 3) {
+  if (!Number.isSafeInteger(count) || count < 1 || count > 3)
+    throw new Error("count must be an integer from 1 to 3.");
+  return generateChallenges(count);
+}
 
 // service/dubias.ts
 var detector;
-async function estimateModel(config, mode) {
+async function estimateModel(host, directory, pair, mode) {
   detector ??= loadDetector({ source: "https://lm.ikale.io/data/" }).catch((error) => {
     detector = undefined;
     throw error;
@@ -2589,17 +2594,48 @@ async function estimateModel(config, mode) {
   const reference = await detector.catch(() => {
     throw new Error("Could not load the Dubias reference bank. Try again when lm.ikale.io is reachable.");
   });
-  const count = mode === "full" ? 3 : 1;
-  const { analysis } = await reference.detect({
-    ...config,
-    count,
-    stream: false,
-    timeout: 100
-  }).catch(() => {
-    throw new Error("Dubias could not run the probe. Check the provider settings.");
-  });
-  if (!analysis || !analysis.results.length) {
-    throw new Error("Dubias could not rank the replies. Check the endpoint, API format, and credentials.");
+  const challenges = generateChallenges2(mode === "full" ? 3 : 1);
+  const outputs = [];
+  for (let index = 0;index < challenges.length; index += 1) {
+    const challenge = challenges[index];
+    let sessionId;
+    try {
+      const session = await host.sessions.start({
+        prompt: `${challenge.prompt}
+
+Respond only with the requested numbers. Do not use tools.`,
+        ...directory ? { directory } : {},
+        model: pair,
+        title: `Dubias model probe (${mode}, ${index + 1}/${challenges.length})`
+      });
+      sessionId = session.sessionId;
+      const deadline = Date.now() + 10 * 60 * 1000;
+      while (Date.now() < deadline) {
+        const { status } = await host.sessions.status(sessionId);
+        if (status === "waiting") {
+          throw new Error("A Dubias probe session is waiting for user input; check the session and retry.");
+        }
+        if (status === "idle")
+          break;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (Date.now() >= deadline) {
+        await host.sessions.stop(sessionId).catch(() => {});
+        throw new Error("A Dubias probe session timed out after 10 minutes.");
+      }
+      const { reply } = await host.sessions.lastReply(sessionId);
+      if (!reply)
+        throw new Error("The model did not return a reply to a Dubias challenge.");
+      outputs.push({ text: reply, expected_count: challenge.expected_count });
+    } catch (error) {
+      if (sessionId)
+        await host.sessions.stop(sessionId).catch(() => {});
+      throw error instanceof Error ? error : new Error("Could not run a Dubias challenge in the selected model session.");
+    }
+  }
+  const analysis = reference.analyze(outputs);
+  if (!analysis.results.length) {
+    throw new Error("Dubias could not rank the replies. Try a full estimate or retry the session.");
   }
   return {
     mode,
@@ -2609,41 +2645,6 @@ async function estimateModel(config, mode) {
     samples: analysis.used_outputs,
     probability: analysis.probability
   };
-}
-
-// service/settings.ts
-function readTarget(pair, settings) {
-  const provider = settings["provider-id"]?.trim();
-  if (!provider)
-    return { reason: "Set the OpenCode provider ID in Settings → Integrations." };
-  if (!pair.startsWith(`${provider}/`) || pair.length === provider.length + 1) {
-    return { reason: "The active session uses a different provider. Update the provider ID in Settings → Integrations." };
-  }
-  const model = pair.slice(provider.length + 1);
-  const baseUrl = settings["base-url"]?.trim();
-  const api = settings["api-format"]?.trim() || "chat_completions";
-  const apiKey = settings["api-key"]?.trim();
-  if (!baseUrl || !apiKey) {
-    return { provider, model, reason: "Set the provider API URL and API key in Settings → Integrations." };
-  }
-  if (api !== "responses" && api !== "chat_completions" && api !== "messages" && api !== "gemini") {
-    return { provider, model, reason: "Choose a supported API format in Settings → Integrations." };
-  }
-  if (!isProviderUrl(baseUrl)) {
-    return { provider, model, reason: "Use an HTTPS API URL or a loopback HTTP URL, without credentials or query parameters." };
-  }
-  const config = { baseUrl, apiKey, api, model };
-  return { provider, model, config };
-}
-function isProviderUrl(value) {
-  try {
-    const url = new URL(value);
-    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    const secure = url.protocol === "https:" || loopback && url.protocol === "http:";
-    return secure && !url.username && !url.password && !url.search && !url.hash;
-  } catch {
-    return false;
-  }
 }
 
 // service/main.ts
@@ -2682,9 +2683,9 @@ async function saveEstimate(pair, estimate) {
     await rm2(temporary, { force: true });
   }
 }
-async function runEstimate(pair, mode, config) {
+async function runEstimate(pair, directory, mode) {
   try {
-    const estimate = await estimateModel(config, mode);
+    const estimate = await estimateModel(host, directory, pair, mode);
     await saveEstimate(pair, estimate).catch(() => {
       throw new Error("The estimate finished, but its result could not be saved.");
     });
@@ -2707,12 +2708,8 @@ async function route(method, url, res) {
   const pair = url.searchParams.get("pair");
   if (!pair || pair.length > 512)
     return send(res, 400, { reason: "No valid session model was provided." });
-  const target = readTarget(pair, await host.readSettings());
   if (method === "GET") {
     return send(res, 200, {
-      provider: target.provider,
-      model: target.model,
-      reason: target.reason,
       estimate: await loadEstimate(pair),
       running: running.get(pair),
       failure: failures.get(pair)
@@ -2721,14 +2718,15 @@ async function route(method, url, res) {
   const mode = url.searchParams.get("mode");
   if (mode !== "full" && mode !== "eco")
     return send(res, 400, { reason: "Unknown estimation mode." });
-  if (!target.config)
-    return send(res, 409, { reason: target.reason });
   if (running.size)
     return send(res, 409, { reason: "Another estimate is already running." });
+  const directory = url.searchParams.get("directory");
+  if (directory && directory.length > 4096)
+    return send(res, 400, { reason: "The session directory is invalid." });
   failures.clear();
   running.set(pair, mode);
   send(res, 202, {});
-  runEstimate(pair, mode, target.config);
+  runEstimate(pair, directory, mode);
 }
 createServer((req, res) => {
   if (req.headers.authorization !== `Bearer ${token}`) {

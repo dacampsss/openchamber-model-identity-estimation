@@ -3,9 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { createServiceHost, OPENCHAMBER_SERVICE_DATA_DIR } from '@openchamber/sdk';
-import type { DetectConfig } from 'lmfpd-sdk';
 import { estimateModel, type Estimate, type Mode } from './dubias';
-import { readTarget } from './settings';
 
 const host = createServiceHost({ env: process.env });
 const token = process.env.OPENCHAMBER_SERVICE_TOKEN;
@@ -45,9 +43,9 @@ async function saveEstimate(pair: string, estimate: Estimate) {
   }
 }
 
-async function runEstimate(pair: string, mode: Mode, config: DetectConfig) {
+async function runEstimate(pair: string, directory: string | null, mode: Mode) {
   try {
-    const estimate = await estimateModel(config, mode);
+    const estimate = await estimateModel(host, directory, pair, mode);
     await saveEstimate(pair, estimate).catch(() => {
       throw new Error('The estimate finished, but its result could not be saved.');
     });
@@ -71,12 +69,8 @@ async function route(method: string | undefined, url: URL, res: ServerResponse) 
   const pair = url.searchParams.get('pair');
   if (!pair || pair.length > 512) return send(res, 400, { reason: 'No valid session model was provided.' });
 
-  const target = readTarget(pair, await host.readSettings());
   if (method === 'GET') {
     return send(res, 200, {
-      provider: target.provider,
-      model: target.model,
-      reason: target.reason,
       estimate: await loadEstimate(pair),
       running: running.get(pair),
       failure: failures.get(pair),
@@ -85,13 +79,14 @@ async function route(method: string | undefined, url: URL, res: ServerResponse) 
 
   const mode = url.searchParams.get('mode');
   if (mode !== 'full' && mode !== 'eco') return send(res, 400, { reason: 'Unknown estimation mode.' });
-  if (!target.config) return send(res, 409, { reason: target.reason });
   if (running.size) return send(res, 409, { reason: 'Another estimate is already running.' });
+  const directory = url.searchParams.get('directory');
+  if (directory && directory.length > 4096) return send(res, 400, { reason: 'The session directory is invalid.' });
 
   failures.clear();
   running.set(pair, mode);
   send(res, 202, {});
-  void runEstimate(pair, mode, target.config);
+  void runEstimate(pair, directory, mode);
 }
 
 createServer((req, res) => {

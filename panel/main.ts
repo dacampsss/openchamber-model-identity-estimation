@@ -17,6 +17,9 @@ const pair = document.querySelector('#pair')!;
 const last = document.querySelector('#last')!;
 const message = document.querySelector('#message')!;
 const reference = document.querySelector<HTMLElement>('#reference')!;
+const confirmation = document.querySelector<HTMLElement>('#confirmation')!;
+const confirmationText = document.querySelector('#confirmation-text')!;
+const actionButtons = document.querySelector<HTMLElement>('main > .buttons')!;
 const full = mountButton(document.querySelector<HTMLElement>('#full')!, {
   label: 'Estimate with Dubias (full)',
   variant: 'secondary',
@@ -27,26 +30,44 @@ const eco = mountButton(document.querySelector<HTMLElement>('#eco')!, {
   label: 'Estimate with Dubias (1 pass ECO)',
   variant: 'secondary',
   disabled: true,
-  onClick: () => void run('eco'),
+  onClick: () => askToRun('eco'),
+});
+const confirm = mountButton(document.querySelector<HTMLElement>('#confirm')!, {
+  label: 'Continue with estimate',
+  onClick: () => {
+    const mode = pendingMode;
+    pendingMode = undefined;
+    confirmation.hidden = true;
+    if (mode) void run(mode);
+  },
+});
+const cancel = mountButton(document.querySelector<HTMLElement>('#cancel')!, {
+  label: 'Cancel',
+  variant: 'outline',
+  onClick: () => {
+    pendingMode = undefined;
+    confirmation.hidden = true;
+    render();
+  },
 });
 
 let selected: string | undefined;
+let directory: string | undefined;
 let request = 0;
 let status: Status | undefined;
 let submitting = false;
+let pendingMode: Mode | undefined;
 let localError = '';
 let locale = 'en';
 
 function render() {
   const estimate = status?.estimate;
   const running = status?.running;
-  const disabled = !status || !!status.reason || !!running || submitting;
+  const disabled = !selected || !!running || submitting;
   const mode = estimate?.mode === 'eco' ? 'Dubias ECO' : 'Dubias full';
 
   result.textContent = estimate?.candidate ?? 'Not estimated yet';
-  pair.textContent = status?.provider && status.model
-    ? `Provider: ${status.provider}\nModel: ${status.model}`
-    : selected ?? 'Open a session with a model to get started.';
+  pair.textContent = selected ?? 'Open a session with a model to get started.';
   last.textContent = estimate ? `Last estimation: ${new Date(estimate.finishedAt).toLocaleDateString(locale)} (${mode})` : '';
   reference.hidden = !estimate;
   if (estimate) {
@@ -56,10 +77,20 @@ function render() {
     }
     reference.textContent = `${detail}. Closest reference match; model identity is unverified.`;
   }
-  message.textContent = localError || status?.reason || status?.failure
-    || (running || submitting ? 'Estimating…' : '');
+  message.textContent = localError || status?.failure || (running || submitting ? 'Estimating…' : '');
   full.update({ disabled });
   eco.update({ disabled });
+  confirmation.hidden = !pendingMode;
+  actionButtons.hidden = !!pendingMode;
+  confirmationText.textContent = pendingMode === 'full'
+    ? 'This starts three separate probe sessions on the current model. They may use provider quota or incur charges. Results are relative to the Dubias reference bank and do not confirm identity.'
+    : 'This starts one separate probe session on the current model. It may use provider quota or incur charges. One sample is less reliable and cannot provide Dubias’ calibrated probability. Results do not confirm identity.';
+}
+
+function askToRun(mode: Mode) {
+  if (!selected || status?.running || submitting) return;
+  pendingMode = mode;
+  render();
 }
 
 async function refresh() {
@@ -86,7 +117,11 @@ async function run(mode: Mode) {
   localError = '';
   render();
   try {
-    const reply = await host.serviceRequest({ method: 'POST', path: '/estimate', query: { pair: selected, mode } });
+    const reply = await host.serviceRequest({
+      method: 'POST',
+      path: '/estimate',
+      query: { pair: selected, mode, ...(directory ? { directory } : {}) },
+    });
     if (reply.status !== 202 && selected === pairAtStart) {
       localError = JSON.parse(reply.body).reason || 'Could not start the estimate.';
     }
@@ -107,6 +142,7 @@ function select(pair: string | undefined) {
   status = undefined;
   submitting = false;
   localError = '';
+  pendingMode = undefined;
   render();
   void refresh();
 }
@@ -114,6 +150,7 @@ function select(pair: string | undefined) {
 host.onReady((context) => {
   applyHostReady(context, document.documentElement);
   locale = context.locale || 'en';
+  directory = context.directory || undefined;
   select(context.session?.model);
   render();
 });

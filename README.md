@@ -2,13 +2,13 @@
 
 Adds an estimation section to Work Status and a fingerprint icon to the sidebar. It tests the provider/model pair reported by the active session and remembers the most recent successful estimate for each pair.
 
-1. Add this folder in **Settings → Extensions** on OpenChamber 2.11 or newer and approve its local service.
-2. In **Settings → Integrations → Model identity estimation**, enter the same API endpoint, API format, provider ID, and API key used by the session. Use the **Provider API key** settings field and save the settings. For a pair such as `9router/xk/openai/gpt-6-luna`, with `9router` configured as the provider ID, the model sent to the endpoint is `xk/openai/gpt-6-luna`.
-3. Open a session with an associated model and choose **full** (three requests) or **1 pass ECO** (one request). Probes use your provider's quota. Dubias only reports a calibrated probability when all three samples are valid.
+1. Add this folder in **Settings → Extensions** on OpenChamber 2.11 or newer and approve the local service and its session-control/transcript access.
+2. Open the session to estimate. The extension takes the model and directory from that session; there is no separate endpoint or API key.
+3. Choose **Full** (three probe sessions) or **ECO** (one probe session). Read and confirm the on-screen notice before the requests begin. Probes may use provider quota or incur charges.
 
-The extension reads the model associated with the active session. If you change the composer selection, the extension will use it once OpenChamber reports it as the session model. OpenChamber does not share existing provider credentials with this extension. Use the same endpoint and routing as the session; the estimate applies to the configured endpoint. HTTPS and loopback HTTP endpoints are supported.
+The test runs in separate OpenChamber sessions on the exact provider/model pair associated with the open session, using the provider configuration already selected by OpenCode. It leaves the active conversation's history unchanged; probe sessions remain in OpenChamber's session list.
 
-The probe sends standalone numeric challenges, not your messages or project files. Results rank only the models in the [Dubias reference bank](https://lm.ikale.io/docs/en/) and do not verify identity. The reference data is downloaded from `lm.ikale.io`.
+The extension sends only standalone Dubias numeric challenges to the probe sessions. To collect each response, its local service needs permission to read probe-session replies; it does not read the active conversation. ECO uses one sample, is less reliable, and has no calibrated probability. Full mode requests three samples, but probability is available only when all three are valid. Results rank only models in the [Dubias reference bank](https://lm.ikale.io/docs/en/) and do not verify identity. The reference data is downloaded from `lm.ikale.io`. The confirmation explains the cost and uncertainty before each test.
 
 ## Development
 

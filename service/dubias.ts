@@ -1,4 +1,5 @@
-import { loadDetector, type DetectConfig } from 'lmfpd-sdk';
+import { generateChallenges, loadDetector, type Output } from 'lmfpd-sdk';
+import type { ServiceHost } from '@openchamber/sdk';
 
 export type Mode = 'full' | 'eco';
 
@@ -13,7 +14,7 @@ export type Estimate = {
 
 let detector: ReturnType<typeof loadDetector> | undefined;
 
-export async function estimateModel(config: DetectConfig, mode: Mode): Promise<Estimate> {
+export async function estimateModel(host: ServiceHost, directory: string | null, pair: string, mode: Mode): Promise<Estimate> {
   detector ??= loadDetector({ source: 'https://lm.ikale.io/data/' }).catch((error) => {
     detector = undefined;
     throw error;
@@ -22,17 +23,46 @@ export async function estimateModel(config: DetectConfig, mode: Mode): Promise<E
     throw new Error('Could not load the Dubias reference bank. Try again when lm.ikale.io is reachable.');
   });
 
-  const count = mode === 'full' ? 3 : 1;
-  const { analysis } = await reference.detect({
-    ...config,
-    count,
-    stream: false,
-    timeout: 100,
-  }).catch(() => {
-    throw new Error('Dubias could not run the probe. Check the provider settings.');
-  });
-  if (!analysis || !analysis.results.length) {
-    throw new Error('Dubias could not rank the replies. Check the endpoint, API format, and credentials.');
+  const challenges = generateChallenges(mode === 'full' ? 3 : 1);
+  const outputs: Output[] = [];
+
+  for (let index = 0; index < challenges.length; index += 1) {
+    const challenge = challenges[index];
+    let sessionId: string | undefined;
+    try {
+      const session = await host.sessions.start({
+        prompt: `${challenge.prompt}\n\nRespond only with the requested numbers. Do not use tools.`,
+        ...(directory ? { directory } : {}),
+        model: pair,
+        title: `Dubias model probe (${mode}, ${index + 1}/${challenges.length})`,
+      });
+      sessionId = session.sessionId;
+      const deadline = Date.now() + 10 * 60 * 1000;
+      while (Date.now() < deadline) {
+        const { status } = await host.sessions.status(sessionId);
+        if (status === 'waiting') {
+          throw new Error('A Dubias probe session is waiting for user input; check the session and retry.');
+        }
+        if (status === 'idle') break;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (Date.now() >= deadline) {
+        await host.sessions.stop(sessionId).catch(() => {});
+        throw new Error('A Dubias probe session timed out after 10 minutes.');
+      }
+      const { reply } = await host.sessions.lastReply(sessionId);
+      if (!reply) throw new Error('The model did not return a reply to a Dubias challenge.');
+      outputs.push({ text: reply, expected_count: challenge.expected_count });
+    } catch (error) {
+      if (sessionId) await host.sessions.stop(sessionId).catch(() => {});
+      throw error instanceof Error
+        ? error
+        : new Error('Could not run a Dubias challenge in the selected model session.');
+    }
+  }
+  const analysis = reference.analyze(outputs);
+  if (!analysis.results.length) {
+    throw new Error('Dubias could not rank the replies. Try a full estimate or retry the session.');
   }
 
   return {
